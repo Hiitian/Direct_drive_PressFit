@@ -167,7 +167,7 @@ function libResults(reset=false){
 function choose(m){
  if(!m||!usable(m))return;
  x[libraryTarget]=m;x[libraryTarget+'O']={e:'',nu:'',sy:'',upper:''};
- x.mt=x.ms='';closeModal();if(step!==2)go(2);else render();
+ x.mt=x.ms='';closeModal();if(!designMode&&step!==2)go(2);else render();
  notice((libraryTarget==='s'?'轴材料':'孔材料')+'已选用 '+m.name);
 }
 function fromEG(e,g){

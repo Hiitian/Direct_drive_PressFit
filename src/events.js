@@ -2,7 +2,15 @@ document.addEventListener('click',e=>{
  const target=e.target.closest('[data-act]');if(!target)return;
  const a=target.dataset.act,k=target.dataset.key,i=Number(k);
  switch(a){
- case 'step':if(popup.open)closeModal();go(i);break;
+ case 'mode':setDirection(k==='design');break;
+ case 'editConditions':returnDesign=true;setDirection(false,i);break;
+ case 'rough':x.rough=!x.rough;render();if(x.rough)$('#in-rzS').focus({preventScroll:true});break;
+ case 'reverseCheck':goals.check=!goals.check;goals.example=false;renderDesign();break;
+ case 'reverseExample':goals=exampleGoals();renderDesign();break;
+ case 'group':fitGroup=k;updateDesign();break;
+ case 'adopt':adoptDesign(k);break;
+ case 'undoDesign':undoDesign();break;
+ case 'step':if(popup.open)closeModal();if(designMode){returnDesign=true;setDirection(false,i)}else go(i);break;
  case 'shape':x.shape=i;activeDim='ds';render();break;
  case 'oil':if(x.oil!==i){x.ms=x.mt='';x.oil=i;render()}break;
  case 'next':{
@@ -20,7 +28,7 @@ document.addEventListener('click',e=>{
  case 'tip':modal(k, '<p>'+infoText[k]+'</p>','reset');break;
  case 'guide':guide();break;
  case 'reset':modal('重置计算','<p>恢复 P06 算例的尺寸、材料和润滑状态，保留已保存的自定义材料。</p><div class="actions">'+btn('close','取消','',null,'outline')+btn('confirm','确认重置','',null,'primary')+'</div>','reset');break;
- case 'confirm':closeModal();x=fresh();unit=torqueUnit=devUnit=0;go(0);break;
+ case 'confirm':closeModal();x=fresh();goals=exampleGoals();undoFit=null;unit=torqueUnit=devUnit=0;returnDesign=false;setDirection(false,0);break;
  case 'revert':{
   const field=document.getElementById('in-'+k);if(field){field.value='';update(field);field.focus()}
  }break;

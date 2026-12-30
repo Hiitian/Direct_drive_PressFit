@@ -8,10 +8,34 @@ function friction(x){
  const base=row[1+x.oil], mu=x.ms===''?base:number(x.ms), mt=x.mt===''?mu:number(x.mt);
  return {base,id,mu,mt,pair:row[0]};
 }
+// Rz is in micrometres. Subtract this loss ONCE from diametral interference.
+function surfaceLoss(x,errors){
+ if(!x.rough)return 0;
+ for(const [key,label] of [['rzS','轴面 Rz'],['rzH','孔面 Rz'],['kRz','压平系数']]){
+  if(!valid(number(x[key]))||number(x[key])<0)errors[key]=label+' 请填入非负数';
+ }
+ if(errors.rzS||errors.rzH||errors.kRz)return null;
+ const loss=number(x.kRz)*(number(x.rzS)+number(x.rzH));
+ if(!valid(loss))errors.kRz='请检查压平系数与表面粗糙度';
+ return valid(loss)?(loss<1e12?round(loss,9):loss):null;
+}
+function isGeometry(k){return !!dimensions[k]||['rzS','rzH','kRz'].includes(k)}
+// Both directions use the same contact law, including the actual D-flat overlap.
+function contactAt(x,d,shaft,sw,hw,mats,loss,mu,mt,del){
+ const {s,h}=mats,dShape=x.shape===2,hollow=x.shape===1;
+ const D=number(x.D),L=number(x.L),di=hollow?number(x.di):0;
+ const rad=d/2,eff=Math.max(0,del-loss),delta=eff/2000;
+ const as=dShape?Math.acos(2*sw/shaft-1):0,ah=dShape?Math.acos(2*hw/d-1):0;
+ const eta=1-as/Math.PI,beta=2*(Math.PI-Math.max(as,ah)),K=(D*D+d*d)/(D*D-d*d),ratio=(di/d)**2;
+ const cs=((1+ratio)/(1-ratio)-s.nu)/(1000*s.e),ch=(K+h.nu)/(1000*h.e);
+ const p=L>0?delta/(rad*(cs+ch)):0,q=p*Math.PI*d*eta,force=mu*q*L,extra=q*delta/2;
+ const torque=mt*p*rad**2*beta*L/1000,stressS=hollow?2*p/(1-ratio):p,stressH=p*Math.sqrt(K*K+K+1);
+ return {d,shaft,del,loss,eff,eta,beta,p,K,q,as,ah,cs,ch,force,extra,torque,stressS,stressH};
+}
 function solve(x){
  const f=friction(x), {mu,mt}=f, dShape=x.shape===2,hollow=x.shape===1;
  let errors={},dims={},mats={};
- const err=(k,v)=>errors[k]=v;
+ const err=(k,v)=>errors[k]=v,loss=surfaceLoss(x,errors);
  for (const k of (dShape?['ds','dh','ws','wh']:['ds','dh'])){
   const [n,hi,lo]=x[k].map(number);
   if(![n,hi,lo].every(valid))err(k,'请填全'+dimensions[k]+'和偏差，零偏差填 0');
@@ -42,25 +66,22 @@ function solve(x){
  if(!valid(mt)||mt<0)err('mt','起滑摩擦系数须大于或等于 0');
  const deltas=ds&&dh?[round((ds[0]-dh[1])*1000,6),round((ds[1]-dh[0])*1000,6)]:null;
  const fit=!deltas?'待核对':deltas[0]<=0?(deltas[1]===0?'零间隙':'间隙配合'):deltas[1]>=0?'过盈配合':'过渡配合';
- const result={errors,fit,deltas,gmin,dims,mats,...f};
+ const result={errors,fit,deltas,loss,gmin,dims,mats,...f};
  if(Object.keys(errors).length)return result;
  const {s,h}=mats;
  const check=(v,t)=>!v?'无过盈载荷':t==null?'待补强度':Math.abs(v-t)<1e-9?'达到阈值':v>t?'超限':'低于阈值';
  result.rows=[0,1].map(i=>{
-  const d=dh[1-i],shaft=ds[i],rad=d/2,del=deltas[i],delta=Math.max(0,del)/2000;
-  const as=dShape?Math.acos(2*ws[i]/shaft-1):0,ah=dShape?Math.acos(2*wh[1-i]/d-1):0;
-  const eta=1-as/Math.PI,beta=2*(Math.PI-Math.max(as,ah)),K=(D*D+d*d)/(D*D-d*d),ratio=(di/d)**2;
-  const cs=((1+ratio)/(1-ratio)-s.nu)/(1000*s.e),ch=(K+h.nu)/(1000*h.e);
-  const p=L>0?delta/(rad*(cs+ch)):0,q=p*Math.PI*d*eta,force=mu*q*L,extra=q*delta/2;
-  const torque=mt*p*rad**2*beta*L/1000,stressS=hollow?2*p/(1-ratio):p,stressH=p*Math.sqrt(K*K+K+1);
+  const d=dh[1-i],shaft=ds[i],rad=d/2;
+  const contact=contactAt(x,d,shaft,ws?.[i],wh?.[1-i],mats,loss,mu,mt,deltas[i]);
+  const {eff,p,K,cs,ch,force,extra,stressS,stressH}=contact;
   const g=dShape?round((wh[1-i]-rad-ws[i]+shaft/2)*1000,6):null;
   const rs=rad*(1+p*ch),fs=dShape?ws[i]-shaft/2:0,fh=dShape?wh[1-i]-rad:0;
   const play=dShape&&p>0&&fh>fs&&rs>fh?(Math.acos(fs/rs)-Math.acos(fh/rs))*180/Math.PI:null;
   const width=play==null?null:2*Math.sqrt(rs*rs-fh*fh), bearing=width&&s.sy&&h.sy?Math.min(s.sy,h.sy)*width**2*L/12000:null;
-  return {d,shaft,del,eta,beta,g,p,K,q,as,ah,cs,ch,us:p*rad*cs*1000,uh:p*rad*ch*1000,force,extra,total:force+extra,torque,hoop:p*K,stressS,stressH,play,width,bearing,
-  statusS:check(stressS,s.sy),statusH:check(stressH,h.sy),criticalS:stressS&&s.sy?del*s.sy/stressS:null,criticalH:stressH&&h.sy?del*h.sy/stressH:null};
+  return {...contact,g,us:p*rad*cs*1000,uh:p*rad*ch*1000,total:force+extra,hoop:p*K,play,width,bearing,
+  statusS:check(stressS,s.sy),statusH:check(stressH,h.sy),criticalS:stressS&&s.sy?loss+eff*s.sy/stressS:null,criticalH:stressH&&h.sy?loss+eff*h.sy/stressH:null};
  });
  if(result.rows.some(r=>Object.values(r).some(n=>typeof n==='number' && !valid(n)))){delete result.rows;err('ds','数值超出计算范围，请检查尺寸和单位')}
  return result;
 }
-const fresh=()=>({...structuredClone(DB.base),s:DB.materials[0],h:DB.materials[1],sO:{e:'',nu:'',sy:'',upper:''},hO:{e:'',nu:'',sy:'',upper:''}});
+const fresh=()=>({...structuredClone(DB.base),bandS:'',bandH:'',rough:false,rzS:'',rzH:'',kRz:0.4,s:DB.materials[0],h:DB.materials[1],sO:{e:'',nu:'',sy:'',upper:''},hO:{e:'',nu:'',sy:'',upper:''}});

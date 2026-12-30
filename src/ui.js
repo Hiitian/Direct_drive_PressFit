@@ -2,6 +2,7 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,z=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[z]));
 const fmt=(n,f=2)=>valid(n)?n.toLocaleString('en-US',{maximumFractionDigits:f,minimumFractionDigits:f}):'—';
 const paths={
+ target:'M12 2a10 10 0 1 0 10 10M12 7a5 5 0 1 0 5 5M12 12l9-9m-1-1v4h-4V2z',
  cube:'M12 2 21 7V17L12 22 3 17V7Z M3 7l9 5 9-5M12 12v10M8 4.5l9 5',
  layers:'m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
  book:'M12 6C9 3.5 6.5 3 2 4v15q5-1.5 10 1 5-2.5 10-1V4q-6-1-10 2ZM12 6v14',
@@ -28,7 +29,7 @@ function btn(act,label,val,on,style='',other=''){
 }
 const tips={ds:'轴外径取配合段的圆弧直径。偏差保留正负号，29 μm 对应 0.029 mm。',dh:'填写孔的圆弧直径。轴与孔可分别设置公称尺寸，未标偏差的固定尺寸请填 0。',ws:'从轴的扁平面垂直量到对侧圆弧最远点。上、下偏差都可以为负。',wh:'从孔的扁平面垂直量到对侧内圆弧最远点。两平面应对齐且留有间隙。',D:'填写孔所在轮毂的外径。齿轮可用齿根圆直径近似。',di:'填写空心轴的通孔直径。实心轴请在第一步选择实心圆轴。',L:'只计入压装后的有效重叠长度，扣除倒角、退刀槽和导向段。'};
 const titles=['轴型与润滑','尺寸公差','材料参数'];
-let step=0,unit=0,torqueUnit=0,view=0,activeDim='ds',devUnit=0,x=fresh(),lastResult,toastTimer;
+let step=0,unit=0,torqueUnit=0,view=0,activeDim='ds',devUnit=0,designMode=false,returnDesign=false,x=fresh(),lastResult,toastTimer;
 const has=(obj,key)=>Object.hasOwn(obj,key);
 // Keep all model values in N and N·m. Convert once, before formatting.
 const g0=9.80665;
@@ -67,9 +68,9 @@ function geometry(){
  const fields=x.shape===2?['ds','dh','ws','wh']:['ds','dh'];
  const names=['公称尺寸','上偏差','下偏差'];
  const hdr='<div class="bar dimbar"><h2>图纸尺寸 <span class="fine">mm</span></h2><div class="flex"><span class="fine">偏差单位</span><div class="seg">'+['mm','μm'].map((u,i)=>btn('dev',u,i,i===devUnit)).join('')+'</div></div></div>';
- return hdr+'<div class="gridform"><div class="editkey">'+icon('pencil',15)+'可编辑</div>'+['公称尺寸','上偏差','下偏差'].map(t=>'<div class="fine">'+t+'</div>').join('')+
+ return hdr+bandControls()+'<div class="gridform"><div class="editkey">'+icon('pencil',15)+'可编辑</div>'+['公称尺寸','上偏差','下偏差'].map(t=>'<div class="fine">'+t+'</div>').join('')+
  fields.map(k=>'<label for="in-'+k+'0">'+dimensions[k]+'<small>'+syms[k]+'</small></label>'+x[k].map((v,i)=>input(k+i,i&&devUnit&&valid(number(v))?round(number(v)*1000):v,dimensions[k]+names[i],i?'0':'必填')).join('')).join('')+
- '</div><div class="extrafields">'+(x.shape===1?['D','L','di']:['D','L']).map(k=>'<label class="singlefield"><span>'+dimensions[k]+'<small>'+syms[k]+' · mm</small></span>'+input(k,x[k],dimensions[k],'必填')+'</label>').join('')+'</div><div class="hint">'+icon('ruler',17)+'<span id="fieldHint">'+tips[activeDim]+'</span></div>';
+ '</div><div class="extrafields">'+(x.shape===1?['D','L','di']:['D','L']).map(k=>'<label class="singlefield"><span>'+dimensions[k]+'<small>'+syms[k]+' · mm</small></span>'+input(k,x[k],dimensions[k],'必填')+'</label>').join('')+'</div><div class="hint">'+icon('ruler',17)+'<span id="fieldHint">'+tips[activeDim]+'</span></div>'+roughControls();
 }
 function valueBox(k,v,label,base){
  return '<div class="valuebox">'+input(k,v,label,base,'aria-describedby="inputHelp"')+
@@ -90,15 +91,17 @@ function matPane(){
  '<div class="editstatus"><span id="nEdited" aria-live="polite"></span>'+btn('clearMods',icon('reset',15)+'全部恢复默认','',null,'bare','title="恢复轴、孔材料属性及摩擦系数的默认值"')+'</div>';
 }
 function render(){
+ if(designMode){renderDesign();return}
  $('#editor').className=step===0?'first':'';
  $('#steps').innerHTML=titles.map((t,i)=>btn('step','<b>'+(i<step?icon('tick',15):'0'+(i+1))+'</b>'+t,i,null,i===step?'current':i<step?'done':'',i===step?'aria-current="step"':'')).join('');
  $('#pane').innerHTML=[setup,geometry,matPane][step]();
  $('#pager').innerHTML=(step?btn('step','上一步',step-1,null,'outline'):'')+btn('next',step===2?'查看计算结果':'下一步'+(step===0?'，填写尺寸':'，选择材料'),'',null,'primary');
+ if(returnDesign)$('#pager').innerHTML=btn('mode',icon('target',18)+'返回反向配合设计','design',null,'primary');
  draw();refresh();
 }
 function refresh(){
  const r=lastResult=solve(x);
- const list=Object.entries(r.errors),visible=list.filter(([k])=>step===1?dimensions[k]:step===2?!dimensions[k]:false);
+ const list=Object.entries(r.errors),visible=list.filter(([k])=>step===1?isGeometry(k):step===2?!isGeometry(k):false);
  $('#warnings').textContent=visible[0]?.[1]||'';
  for(const el of $$('[data-field]')){
   let key=el.dataset.field.replace(/[0-2]$/,'');
@@ -119,6 +122,7 @@ function refresh(){
   $('#nEdited').textContent=count?'已自定义 '+count+' 项':'当前使用默认参数';
   const reset=$('[data-act=clearMods]');if(reset){reset.disabled=!count;reset.parentElement.classList.toggle('has-edits',count>0)}
  }
+ if(step===1&&x.rough)$('#lossValue').textContent=valid(r.loss)?'直径扣减 '+round(r.loss,5)+' μm':'待填写';
  renderResult(r);
 }
 function renderResult(r){
@@ -131,11 +135,12 @@ function renderResult(r){
   return '<div class="metric"><label>'+lbl+'</label><div class="val"><strong style="--chars:'+Math.max(6.7,sp.length)+'">'+sp+'</strong><span>'+opt.name+'</span></div></div>';
  }).join('');
  $('#results').innerHTML=head+'<div class="rgrid" aria-live="polite">'+cards+'</div>';
- if(!r.rows){let [k,v]=Object.entries(r.errors)[0];$('#bottom').innerHTML=btn('step',icon('alert',17)+esc(v)+' · 去修改',dimensions[k]?1:2,null,'warn','style="margin:0"');return}
+ if(!r.rows){let [k,v]=Object.entries(r.errors)[0];$('#bottom').innerHTML=btn('step',icon('alert',17)+esc(v)+' · 去修改',isGeometry(k)?1:2,null,'warn','style="margin:0"');return}
  const st=r.rows[0],ss=st.statusS,hs=st.statusH;
  let danger=ss==='超限'||hs==='超限',reached=[ss,hs].includes('达到阈值');
  let txt=danger?'最紧配合下'+(ss===hs?'轴、孔':ss==='超限'?'轴':'孔壁')+'应力超限':reached?'达到屈服阈值':[ss,hs].includes('待补强度')?'待补屈服强度':st.p?'名义应力低于阈值':'无过盈载荷';
- $('#bottom').innerHTML='<span class="flex">'+icon('ruler',17)+r.fit+'　Δd = '+r.deltas.slice().reverse().map(a=>round(a,4)).join(' ~ ')+' μm</span>'+btn('yield',icon(danger||reached?'alert':'info',17)+txt,'',null,danger||reached?'warn':'');
+ $('#bottom').innerHTML='<span class="flex">'+icon('ruler',17)+'<span>'+r.fit+'　几何过盈 '+r.deltas.slice().reverse().map(a=>round(a,4)).join(' ~ ')+' μm'+(x.rough?'　有效过盈 '+r.rows.slice().reverse().map(a=>round(a.eff,4)).join(' ~ ')+' μm':'')+'</span></span>'+btn('yield',icon(danger||reached?'alert':'info',17)+txt,'',null,danger||reached?'warn':'');
+ if(typeof undoFit!=='undefined'&&undoFit)$('#bottom').innerHTML+='<div class="applied">已应用反向设计的尺寸'+btn('undoDesign','撤销尺寸变更')+btn('mode','返回反向设计','design')+'</div>';
 }
 function go(n){
  step=n;view=n===1?2:0;activeDim='ds';render();
@@ -146,6 +151,7 @@ function update(el){
  if(step===2&&v.trim()===''){v='';el.value=''}
  if(/[0-2]$/.test(k)){
   let j=Number(k.slice(-1));k=k.slice(0,-1);x[k][j]=devUnit&&j&&valid(number(v))?round(number(v)/1000,12):v;
+  if(k==='ds'||k==='dh'){undoFit=null;syncBand(k,j)}
  }else if(/^[sh](e|nu|sy|upper)$/.test(k))x[k[0]+'O'][k.slice(1)]=v;
  else x[k]=v;
  if(step===1) draw();
@@ -156,7 +162,7 @@ function focusDim(k){
  if(view!==2)view=2;
  if($('#fieldHint'))$('#fieldHint').textContent=tips[k];draw();
 }
-$('#pane').addEventListener('focusin',e=>{const a=e.target.dataset.field;if(a&&step===1)focusDim(a.replace(/[0-2]$/,''))});
+$('#pane').addEventListener('focusin',e=>{const a=e.target.dataset.field;if(a&&step===1&&dimensions[a.replace(/[0-2]$/,'')])focusDim(a.replace(/[0-2]$/,''))});
 $('#pane').addEventListener('input',e=>{if(e.target.dataset.field)update(e.target)});
 $('#pane').addEventListener('keydown',e=>{
  if(e.key==='Enter'&&e.target.matches('input')){e.preventDefault();const a=$$('#pane input'),n=a.indexOf(e.target);if(n<a.length-1)a[n+1].focus();else $('#pager .primary').click()}
