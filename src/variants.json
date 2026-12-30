@@ -1,0 +1,13 @@
+[
+  ["6061","O 退火",69,0.33,76,"6061-O-Aluminum"],
+  ["6061","T4 自然时效",69,0.33,130,"6061-T4-Aluminum"],
+  ["6061","T6 人工时效",69,0.33,270,"6061-T6-Aluminum"],
+  ["7075","T6 人工时效",70,0.32,480,"7075-T6-Aluminum/"],
+  ["AISI 303","退火",200,0.28,230,"Annealed-303-Stainless-Steel"],
+  ["AISI 304","退火",200,0.28,230,"Annealed-304-Stainless-Steel"],
+  ["AISI 304","半硬态",200,0.28,860,"Half-Hard-304-Stainless-Steel"],
+  ["AISI 316","退火",200,0.28,230,"Annealed-316-Stainless-Steel"],
+  ["AISI 420","退火",190,0.28,380,"Annealed-420-Stainless-Steel"],
+  ["AISI 420","硬化态",190,0.28,1310,"Hardened-420-Stainless-Steel"],
+  ["40Cr","论文表 2 · 仿真参数",206,0.21,785,"https://www.mdpi.com/2079-6412/12/9/1353#table_body_display_coatings-12-01353-t002"]
+]
