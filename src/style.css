@@ -390,21 +390,56 @@ dialog.library[open]{display:flex;flex-direction:column}
 @media(max-height:570px){.library .modalhead{padding-block:4px}.library .seekhead{padding-top:5px}.library .libtop{margin-bottom:5px}.library .subbar{margin-top:0}.library .swrap input{height:38px}}
 
 
-.valuebox{position:relative;min-width:0}
-.valuebox .revert{position:absolute;left:4px;top:50%;transform:translateY(-50%);border-radius:4px;height:23px;width:21px;background:#ffed96;color:#64500b}
-.valuebox .revert:hover{background:#ffda27;color:#161718}
-.valuebox .revert[hidden]{display:none}
-.valuebox input.manual{padding-left:26px;background:#fff9d9;border-color:#e6c023;font-weight:620}
-.valuebox input.manual.bad{background:#fff2ef;border-color:#d23822}
-.valuebox input::placeholder{color:#373d45;opacity:1;font-size:.95rem}
-.valuebox input:focus::placeholder{color:#7b8189}
-.matlegend{display:flex;align-items:center;gap:5px 8px;justify-content:space-between;flex-wrap:wrap;margin:9px 0 2px;font-size:.8rem;color:#63686d}
-#nEdited:not(:empty){padding:2px 7px;border-radius:4px;background:#fff0a1;color:#463600;font-weight:600}
+/* Input cues stay visible on touch screens and before the first edit. */
+.editkey{display:inline-flex;align-items:center;gap:5px;color:#5b4500;font-size:.84rem;font-weight:650;white-space:nowrap}
+.editkey svg,.editmark svg{stroke-width:2}
+.matlegend{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;background:#fff8d9;border-left:4px solid var(--y);border-radius:4px;padding:9px 10px;margin:0 0 13px;color:#504728;font-size:.81rem}
+.matlegend .editkey{color:#302600}
+#pane input,.matname,#customForm :is(input,select,textarea){background:#fffdf1;border-color:#cbb979}
+#pane input:hover,.matname:hover,#customForm :is(input,select,textarea):hover{border-color:#947200;background:#fff9d9}
+#pane input:focus,#customForm :is(input,select,textarea):focus{background:#fff;border-color:#8a6900;outline:2px solid var(--y);outline-offset:0}
+.valuebox{position:relative;min-width:0;container-type:inline-size}
+.valuebox input{padding-left:29px}
+.valuebox .editmark,.valuebox .revert{position:absolute;left:3px;top:50%;transform:translateY(-50%);width:24px;height:26px;border-radius:4px}
+.editmark{display:grid;place-items:center;pointer-events:none;color:#816000}
+.valuebox .revert{background:#ffdf51;color:#433500}
+.valuebox .revert:hover{background:var(--y);color:#161718}
+.valuebox .revert[hidden],.valuebox input.manual~.editmark{display:none}
+#pane input.manual{background:#fff2ae;border-color:#ae8500;font-weight:650}
+#pane input.bad{background:#fff2ef;border-color:#d23822;outline-color:#d23822}
+.valuebox input::placeholder{color:#33383d;opacity:1;font-size:.95rem}
+.valuebox input:focus::placeholder{color:#6b7076}
+.editstatus{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;margin-top:8px;font-size:.81rem;color:#62676e}
+.editstatus .bare{padding:5px 2px;gap:5px}
+.editstatus .bare:disabled{opacity:1;color:#777b80}
+.editstatus.has-edits #nEdited{padding:2px 7px;border-radius:4px;background:#fff0a1;color:#463600;font-weight:600}
+.editstatus.has-edits .bare{color:#262727;text-decoration:underline;text-underline-offset:3px}
 #matches{margin-top:0}
 .mg{grid-template-columns:minmax(0,1.25fr) repeat(2,minmax(0,1fr))}
 .matname{min-width:0}
 .pairlabel{flex-wrap:wrap}
-.pairlabel .bare{padding-inline:4px}
-.pairlabel .bare:disabled{opacity:.7}
 #matFile[hidden]{display:none}
-@media(max-width:550px){.mg{grid-template-columns:minmax(0,1fr) repeat(2,minmax(0,1.1fr))}.matlegend{font-size:.75rem}.valuebox .revert{width:17px;height:22px;left:3px}.valuebox input.manual{padding-left:21px}}
+@media(max-width:550px){
+ .mg{grid-template-columns:minmax(0,1fr) repeat(2,minmax(0,1.1fr))}
+ .matlegend{font-size:.78rem;align-items:flex-start;flex-direction:column}
+ .editkey{font-size:.79rem;gap:3px}
+ .valuebox input{padding-left:26px}
+ .valuebox .revert,.valuebox .editmark{width:22px;left:2px}
+ .valuebox input::placeholder{font-size:.9rem}
+}
+@media(max-width:370px){
+ .gridform .editkey{font-size:.74rem}
+ .gridform .editkey svg{width:12px}
+ .valuebox .editmark{width:17px}
+ .valuebox input:not(.manual){padding-left:19px}
+ .valuebox input::placeholder{font-size:.82rem}
+}
+/* Leave room for long library values without rounding or masking significant digits. */
+@container (max-width:122px){
+ .valuebox input.long-default::placeholder{font-size:.81rem}
+}
+@container (max-width:106px){
+ .valuebox input.long-default:not(.manual){padding-inline:3px}
+ .valuebox input.long-default~.editmark{display:none}
+ .valuebox input.long-default::placeholder{font-size:.77rem}
+}

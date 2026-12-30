@@ -20,6 +20,7 @@ const paths={
  info:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v5m0-9v.5',
  save:'M3 6V3h15l3 3v15H3zM7 3v6h9V3M7 21v-8h10v8',
  plus:'M4 12h16M12 4v16',
+ pencil:'M15 5l4 4M4 16 17 3a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L8 20l-5 1z',
  };
 function icon(n,size=19){return '<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" stroke="currentColor" stroke-width="'+(n==='tick'?3:1.7)+'" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[n]+'"/></svg>'}
 function btn(act,label,val,on,style='',other=''){
@@ -66,23 +67,27 @@ function geometry(){
  const fields=x.shape===2?['ds','dh','ws','wh']:['ds','dh'];
  const names=['公称尺寸','上偏差','下偏差'];
  const hdr='<div class="bar dimbar"><h2>图纸尺寸 <span class="fine">mm</span></h2><div class="flex"><span class="fine">偏差单位</span><div class="seg">'+['mm','μm'].map((u,i)=>btn('dev',u,i,i===devUnit)).join('')+'</div></div></div>';
- return hdr+'<div class="gridform">'+['尺寸项','公称尺寸','上偏差','下偏差'].map(t=>'<div class="fine">'+t+'</div>').join('')+
+ return hdr+'<div class="gridform"><div class="editkey">'+icon('pencil',15)+'可编辑</div>'+['公称尺寸','上偏差','下偏差'].map(t=>'<div class="fine">'+t+'</div>').join('')+
  fields.map(k=>'<label for="in-'+k+'0">'+dimensions[k]+'<small>'+syms[k]+'</small></label>'+x[k].map((v,i)=>input(k+i,i&&devUnit&&valid(number(v))?round(number(v)*1000):v,dimensions[k]+names[i],i?'0':'必填')).join('')).join('')+
  '</div><div class="extrafields">'+(x.shape===1?['D','L','di']:['D','L']).map(k=>'<label class="singlefield"><span>'+dimensions[k]+'<small>'+syms[k]+' · mm</small></span>'+input(k,x[k],dimensions[k],'必填')+'</label>').join('')+'</div><div class="hint">'+icon('ruler',17)+'<span id="fieldHint">'+tips[activeDim]+'</span></div>';
 }
 function valueBox(k,v,label,base){
  return '<div class="valuebox">'+input(k,v,label,base,'aria-describedby="inputHelp"')+
- btn('revert',icon('close',13),k,null,'revert','aria-label="清空'+esc(label)+'并恢复默认值" title="恢复默认" hidden')+'</div>';
+ btn('revert',icon('close',13),k,null,'revert','aria-label="清空'+esc(label)+'并恢复默认值" title="恢复默认" hidden')+
+ '<span class="editmark" aria-hidden="true">'+icon('pencil',15)+'</span></div>';
 }
 function matPane(){
  let fr=friction(x);
- return '<div class="bar dimbar"><h2>选择材料</h2>'+btn('library',icon('search',16)+'查找材料','lookup',null,'bare')+'</div><div class="mg"><div class="fine">材料与属性</div><strong class="matcol">轴材料</strong><strong class="matcol">孔材料</strong><label>牌号</label>'+
+ return '<div class="bar dimbar"><h2>材料与摩擦系数</h2>'+btn('library',icon('search',16)+'查找材料','lookup',null,'bare')+'</div>'+
+ '<div class="matlegend" id="inputHelp"><strong class="editkey">'+icon('pencil',16)+'数值可编辑</strong><span>点击修改，清空恢复默认。仅影响本次计算。</span></div>'+
+ '<div class="mg"><div class="fine">材料与属性</div><strong class="matcol">轴材料</strong><strong class="matcol">孔材料</strong><label>牌号</label>'+
  ['s','h'].map(k=>btn('library','<span>'+esc(x[k].name)+'</span>'+icon('caret',16),k,null,'matname','title="'+esc(x[k].name+' '+x[k].condition)+'" aria-label="选择'+(k==='s'?'轴':'孔')+'材料"')).join('')+
  ['e','nu','sy'].map((k,i)=>'<label>'+['弹性模量 <small>GPa</small>','泊松比 ν','屈服强度 <small>MPa</small>'][i]+'</label>'+['s','h'].map(side=>valueBox(side+k,x[side+'O'][k],(side==='s'?'轴':'孔')+['弹性模量 GPa','泊松比','屈服强度 MPa'][i],x[side][k]??(i===2?'待核实':'请补填'))).join('')).join('')+
  '</div>'+(['s','h'].map(s=>x[s].source==='Excel'?'':'<div class="fine">'+(s==='s'?'轴':'孔')+' · '+esc(x[s].condition)+' · '+esc(x[s].source)+'</div>').join(''))+
- '<div class="matlegend"><span id="inputHelp">留空用默认值，填写后仅本次计算生效。</span><span id="nEdited" aria-live="polite"></span></div><details class="mrange" '+(x.sO.upper||x.hO.upper?'open':'')+'><summary>屈服强度上限（可选）</summary><div class="allmu">'+['s','h'].map(k=>'<label class="singlefield"><span>'+(k==='s'?'轴':'孔')+'强度上限 · MPa</span>'+valueBox(k+'upper',x[k+'O'].upper,k==='s'?'轴强度上限':'孔强度上限','留空仅比较阈值')+'</label>').join('')+'</div></details>'+
- '<div class="pairlabel flex"><h3>摩擦系数</h3><span class="fine">'+fr.pair+(fr.id>=9?' · 试算值':'')+'</span>'+btn('clearMods','全部恢复默认','',null,'bare','style="margin-left:auto" title="恢复轴、孔材料属性及摩擦系数的默认值"')+'</div>'+
- '<div class="allmu"><label class="singlefield"><span>压入滑动 μ</span>'+valueBox('ms',x.ms,'压入滑动摩擦系数',fr.base)+'</label><label class="singlefield"><span>周向起滑 μ₀'+hint('起滑摩擦')+'</span>'+valueBox('mt',x.mt,'周向起滑摩擦系数',fr.mu)+'</label></div>';
+ '<details class="mrange" '+(x.sO.upper||x.hO.upper?'open':'')+'><summary>屈服强度上限（可选）</summary><div class="allmu">'+['s','h'].map(k=>'<label class="singlefield"><span>'+(k==='s'?'轴':'孔')+'强度上限 · MPa</span>'+valueBox(k+'upper',x[k+'O'].upper,k==='s'?'轴强度上限':'孔强度上限','不设上限')+'</label>').join('')+'</div></details>'+
+ '<div class="pairlabel flex"><h3>摩擦系数</h3><span class="fine">'+fr.pair+(fr.id>=9?' · 试算值':'')+'</span></div>'+
+ '<div class="allmu"><label class="singlefield"><span>压入滑动 μ</span>'+valueBox('ms',x.ms,'压入滑动摩擦系数',fr.base)+'</label><label class="singlefield"><span>周向起滑 μ₀'+hint('起滑摩擦')+'</span>'+valueBox('mt',x.mt,'周向起滑摩擦系数',fr.mu)+'</label></div>'+
+ '<div class="editstatus"><span id="nEdited" aria-live="polite"></span>'+btn('clearMods',icon('reset',15)+'全部恢复默认','',null,'bare','title="恢复轴、孔材料属性及摩擦系数的默认值"')+'</div>';
 }
 function render(){
  $('#editor').className=step===0?'first':'';
@@ -105,13 +110,14 @@ function refresh(){
   let count=0;
   for(const field of $$('.valuebox input')){
    const changed=field.value.trim()!=='',def=field.placeholder,clear=field.nextElementSibling;
-   field.title=(changed?'自定义 · 清空恢复':'默认')+' '+def;
+   field.classList.toggle('long-default',def.length>=7);
+   field.title=changed?'自定义值，清空恢复为 '+def:'点击修改 · '+def;
    clear.hidden=!changed;
    clear.title='清空并恢复默认值 '+def;
    if(changed)count++;
   }
-  $('#nEdited').textContent=count?'自定义 '+count+' 项':'';
-  const reset=$('[data-act=clearMods]');if(reset)reset.disabled=!count;
+  $('#nEdited').textContent=count?'已自定义 '+count+' 项':'当前使用默认参数';
+  const reset=$('[data-act=clearMods]');if(reset){reset.disabled=!count;reset.parentElement.classList.toggle('has-edits',count>0)}
  }
  renderResult(r);
 }
