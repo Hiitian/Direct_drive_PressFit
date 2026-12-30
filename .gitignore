@@ -1,0 +1,15 @@
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+.env*
+*.xlsx
+*.xls
+*.csv
+*.zip
+*.SLDPRT
+*.SLDASM
+*.SLDDRW
+*.step
+*.stp
+*含自定义材料*.html

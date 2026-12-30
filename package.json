@@ -1,0 +1,13 @@
+{
+  "name": "direct-drive-pressfit",
+  "private": true,
+  "description": "本末动力 Direct Drive · 轴孔过盈配合计算器",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node dev.mjs",
+    "test": "npm run build && node tests/checks.mjs && node tests/check_empty_link.mjs && node tests/overridetest.mjs && node tests/verify_search.mjs",
+    "test:all": "npm test && node tests/dbtest.mjs"
+  }
+}
