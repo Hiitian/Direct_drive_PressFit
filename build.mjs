@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const read = name => fs.readFileSync(new URL('./src/' + name, import.meta.url), 'utf8');
-const modules = ['model', 'diagram', 'ui', 'reader', 'paste', 'library', 'storage', 'dialogs', 'events'];
+const modules = ['model', 'fits', 'inverse', 'diagram', 'ui', 'reader', 'paste', 'library', 'storage', 'dialogs', 'design', 'events'];
 
 // Preserve the original numeric literals while keeping the source catalogs easy to diff.
 function catalog(name) {
@@ -22,7 +22,7 @@ function artwork() {
 }
 
 export function compile() {
-  const layout = read('layout.html').replace('/*STYLE*/', () => read('style.css'));
+  const layout = read('layout.html').replace('/*STYLE*/', () => read('style.css') + '\n' + read('design.css'));
   // Saving a copy with custom materials uses the same document shell.
   const encode = html => JSON.stringify(html).replaceAll('<', '\\u003c');
   const header = encode(layout.split('<script>')[0]);
