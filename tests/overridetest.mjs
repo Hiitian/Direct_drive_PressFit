@@ -29,3 +29,50 @@ for(const m of all)for (const s of ['s','h']){
 assert.equal(JSON.stringify(all),values)
 console.log(steps,'override and blank reset cases in both roles, no database mutation')
 console.log('P06 default change and clear', [base,{...base,sO:{...base.sO,e:'210'}},base].map(x=>(api.solve(x).rows[0].force/9.80665).toFixed(2)))
+
+// Exercise the prompts and reset controls in the actual bundled UI, without a browser dependency.
+const controls={},fields=[]
+const mock=()=>({
+ addEventListener(){},setAttribute(k,v){this[k]=v},
+ classList:{toggle(k,v){this[k]=v}},nextElementSibling:{},parentElement:{classList:{toggle(k,v){this[k]=v}}}
+})
+const doc={
+ querySelector:q=>controls[q]??=mock(),
+ querySelectorAll:q=>['[data-field]','.valuebox input'].includes(q)?fields:[]
+}
+const view=new Function('document',script+`;step=2;return {matPane,geometry,refresh,update}`)(doc)
+const markup=view.matPane()
+assert.ok(view.geometry().includes('可编辑'))
+assert.ok(markup.includes('清空恢复默认')&&markup.indexOf('数值可编辑')<markup.indexOf('class="mg"'))
+assert.equal(markup.match(/class="editmark"/g)?.length,10)
+for(const match of markup.matchAll(/<input [^>]*data-field="([^"]+)" value="([^"]*)" placeholder="([^"]*)"[^>]*aria-describedby="inputHelp"/g)){
+ const [,field,value,placeholder]=match
+ const el={...mock(),dataset:{field},value,placeholder}
+ controls['#in-'+field]=el
+ fields.push(el)
+}
+assert.equal(fields.length,10)
+const field=k=>fields.find(f=>f.dataset.field===k)
+const set=(k,v)=>{const el=field(k);el.value=v;view.update(el)}
+view.refresh()
+const reset=controls['[data-act=clearMods]']
+assert.equal(reset.disabled,true)
+const original=controls['#results'].innerHTML
+assert.ok(fields.every(f=>f.nextElementSibling.hidden&&!f.classList.manual))
+set('se','210')
+assert.notEqual(controls['#results'].innerHTML,original)
+assert.equal(field('se').nextElementSibling.hidden,false)
+assert.equal(field('se').classList.manual,true)
+assert.equal(reset.disabled,false)
+set('ms','0')
+assert.equal(String(field('mt').placeholder),'0')
+assert.match(controls['#nEdited'].textContent,/2 项/)
+set('se','-1')
+assert.equal(field('se').classList.bad,true)
+set('se','')
+set('ms','')
+assert.equal(field('se').classList.bad,false)
+assert.ok(fields.every(f=>f.nextElementSibling.hidden&&!f.classList.manual))
+assert.equal(reset.disabled,true)
+assert.equal(controls['#results'].innerHTML,original)
+console.log('Editor prompts, manual values, invalid input and reset controls OK')
